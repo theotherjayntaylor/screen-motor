@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
+#include <Preferences.h>
 
 #include "enums.h"
 #include "pins.h"
@@ -17,6 +18,18 @@ String myBTName = "ScreenMotor";
 String connectToBtName = "ScreenControlPanel";
 
 WebServer server(80);
+Preferences preferences;
+
+// The last limit the screen definitively confirmed reaching, persisted in
+// flash (NVS) so it survives a power cycle. Used only to avoid pointlessly
+// driving the motor further into a limit it's already resting at - never
+// relied on for safety by itself, since it can go stale (screen moved by
+// hand while powered off, or nothing persisted yet on a fresh board). See
+// MAX_MOVE_DURATION_MS below for the actual safety backstop.
+ScreenPosition knownPosition = POSITION_UNKNOWN;
+
+const unsigned long MAX_MOVE_DURATION_MS = 1000;
+unsigned long currentMoveStartedAt = 0;
 
 // The position sensor's comparator occasionally trips for a few
 // milliseconds due to electrical noise (most likely motor brush noise),
@@ -70,7 +83,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     }
     function poll() {
       fetch('/status').then(r => r.json()).then(data => {
-        document.getElementById('status').textContent = 'status: ' + data.state;
+        document.getElementById('status').textContent = 'status: ' + data.state + ' (' + data.position + ')';
       }).catch(() => {});
     }
     setInterval(poll, 1000);
@@ -93,6 +106,9 @@ void setup()
   pinMode(motor1Pin2, OUTPUT);
   pinMode(motor2Pin1, OUTPUT);
   pinMode(motor2Pin2, OUTPUT);
+
+  preferences.begin("screenmotor", false);
+  knownPosition = (ScreenPosition) preferences.getUChar("position", POSITION_UNKNOWN);
 
   // The Switchbox is optional: none of these block waiting for it.
   setupBT();
@@ -123,6 +139,11 @@ void loop()
 
   // handle the position sensor confirming a border, regardless of source
   handlePositionSensor(borderDetected);
+
+  // Safety backstop, independent of the sensor: never run the motor
+  // unattended for longer than a real border-to-border or escape move
+  // should ever take.
+  enforceMaxMoveDuration();
 
   server.handleClient();
 
@@ -173,6 +194,41 @@ bool shouldStopForBorder(bool borderDetected) {
     return false;
   }
   return borderClearedThisMove;
+}
+
+void setKnownPosition(ScreenPosition position) {
+  knownPosition = position;
+  preferences.putUChar("position", (uint8_t) position);
+}
+
+// Refuses a direction request only when we're currently, genuinely resting
+// at the limit it claims to be (live sensor check, not just the persisted
+// memory of it) - a stale or wrong knownPosition can therefore only ever
+// fail to refuse, never wrongly block an escape.
+bool wouldDriveIntoKnownLimit(ActionRequest req) {
+  if (!isBorderConfirmed()) {
+    return false;
+  }
+  if (req == REQ_UP && knownPosition == POSITION_TOP) {
+    return true;
+  }
+  if (req == REQ_DOWN && knownPosition == POSITION_BOTTOM) {
+    return true;
+  }
+  return false;
+}
+
+// Safety backstop: force a stop if a movement has run longer than any real
+// border-to-border or escape move should ever take, regardless of what the
+// sensor says. Covers a sensor failure, and a knownPosition that's wrong
+// (stale, or never learned) letting the motor start driving into a limit
+// it's already resting at.
+void enforceMaxMoveDuration() {
+  if (currentAction != ACTION_IDLE && millis() - currentMoveStartedAt >= MAX_MOVE_DURATION_MS) {
+    Serial.println("Move exceeded max duration without a confirmed border - stopping as a safety measure");
+    currentRequest = REQ_STOP;
+    doAction(0);
+  }
 }
 
 void setupBT() {
@@ -278,8 +334,16 @@ void handleApiStatus() {
     state = "down";
   }
 
+  String position = "unknown";
+  if (knownPosition == POSITION_TOP) {
+    position = "top";
+  } else if (knownPosition == POSITION_BOTTOM) {
+    position = "bottom";
+  }
+
   JsonDocument doc;
   doc["state"] = state;
+  doc["position"] = position;
   doc["wifi_connected"] = WiFi.status() == WL_CONNECTED;
   doc["bluetooth_connected"] = SerialBT.connected();
 
@@ -305,6 +369,10 @@ void requestApiAction(ActionRequest req) {
   Action requestedAction = (req == REQ_UP) ? ACTION_UP : ACTION_DOWN;
 
   if (currentAction == ACTION_IDLE) {
+    if (wouldDriveIntoKnownLimit(req)) {
+      server.send(200, "application/json", "{\"ok\":true,\"note\":\"already at that limit\"}");
+      return;
+    }
     currentRequest = req;
     doAction(0);
     server.send(200, "application/json", "{\"ok\":true}");
@@ -336,8 +404,12 @@ void respondToController(JsonDocument jsonDoc, bool borderDetected) {
 
 void handlePositionSensor(bool borderDetected) {
   if (currentAction != ACTION_IDLE && shouldStopForBorder(borderDetected)) {
+    // Capture which direction got us here before doAction/stopAll resets
+    // currentAction to idle.
+    ScreenPosition reachedPosition = (currentAction == ACTION_UP) ? POSITION_TOP : POSITION_BOTTOM;
     currentRequest = REQ_STOP;
     doAction(0);
+    setKnownPosition(reachedPosition);
   }
 }
 
@@ -360,6 +432,10 @@ void convertRequestToAction(JsonDocument jsonDoc) {
     }
   } else if (!pinStatus) {
     // a release event with nothing already moving - nothing to do
+    return;
+  } else if (wouldDriveIntoKnownLimit(currentRequest)) {
+    // fresh press, but we're already resting at the limit this would drive
+    // further into - refuse rather than engage the motor for nothing
     return;
   }
 
@@ -407,6 +483,7 @@ JsonDocument processBT() {
 
 void spinForward() {
   currentAction = ACTION_UP;
+  currentMoveStartedAt = millis();
   // Starting from within a border zone? Require it to clear before the
   // stop-on-border check arms again, so this move can actually escape.
   borderClearedThisMove = !isBorderConfirmed();
@@ -419,6 +496,7 @@ void spinForward() {
 
 void spinBackward() {
   currentAction = ACTION_DOWN;
+  currentMoveStartedAt = millis();
   // See the matching comment in spinForward().
   borderClearedThisMove = !isBorderConfirmed();
   Serial.println("Moving Backwards");
