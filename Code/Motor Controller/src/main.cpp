@@ -289,30 +289,23 @@ void handleApiStatus() {
 }
 
 // Shared entry point for every HTTP command. Mirrors the same primitives
-// (currentRequest / doAction) the Bluetooth path uses, but with its own
-// semantics: /stop always works, a direction request is a no-op if already
-// moving that way, and is refused (not reversed) if moving the other way.
+// (currentRequest / doAction) the Bluetooth path uses, and the same
+// semantics as the physical buttons: /stop always works, and any button -
+// up, down, or stop - stops the screen if it's already moving, regardless
+// of direction. A direction request only starts the motor when idle.
 void requestApiAction(ActionRequest req) {
   addCorsHeaders();
 
-  if (req == REQ_STOP) {
+  if (req == REQ_STOP || currentAction != ACTION_IDLE) {
     currentRequest = REQ_STOP;
     doAction(0);
     server.send(200, "application/json", "{\"ok\":true}");
     return;
   }
 
-  Action requestedAction = (req == REQ_UP) ? ACTION_UP : ACTION_DOWN;
-
-  if (currentAction == ACTION_IDLE) {
-    currentRequest = req;
-    doAction(0);
-    server.send(200, "application/json", "{\"ok\":true}");
-  } else if (currentAction == requestedAction) {
-    server.send(200, "application/json", "{\"ok\":true,\"note\":\"already in progress\"}");
-  } else {
-    server.send(409, "application/json", "{\"ok\":false,\"error\":\"stop the current movement first\"}");
-  }
+  currentRequest = req;
+  doAction(0);
+  server.send(200, "application/json", "{\"ok\":true}");
 }
 
 void handleApiUp() {

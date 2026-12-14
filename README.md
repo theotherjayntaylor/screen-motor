@@ -26,7 +26,7 @@ The Motor Controller joins your WiFi network and serves:
 
 - `GET /` — a small control page (up/down/stop buttons + live status)
 - `GET /status` — JSON: current state (`idle`/`up`/`down`), WiFi/Bluetooth connectivity
-- `POST /up`, `POST /down` — start moving; no-op if already moving that way, refused (409) if moving the other way
+- `POST /up`, `POST /down` — start moving if idle; stops the screen (same as the physical buttons) if it's already moving, regardless of direction
 - `POST /stop` — always stops immediately
 
 Reachable at `http://screenmotor.local` once connected (via mDNS), or by IP. See [Motor Controller/include/wifi_credentials.h.example](Code/Motor%20Controller/include/wifi_credentials.h.example) for setup.
