@@ -16,6 +16,7 @@ Part of the [Screen Motor](../../) project — see the top-level README for the 
 
 1. Copy `include/wifi_credentials.h.example` to `include/wifi_credentials.h`.
 2. Fill in your network's `WIFI_SSID` and `WIFI_PASSWORD`.
+3. (Optional) To use a static IP instead of DHCP, uncomment `USE_STATIC_IP` and the four address lines and fill in values for your network.
 
 `wifi_credentials.h` is gitignored and never committed. WiFi is additive — if it can't connect within 15s, the firmware continues without it and Bluetooth/button control still works normally.
 

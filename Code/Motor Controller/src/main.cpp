@@ -185,6 +185,17 @@ void connectBT() {
 
 void setupWifi() {
   WiFi.mode(WIFI_STA);
+
+#ifdef USE_STATIC_IP
+  IPAddress localIP(STATIC_IP);
+  IPAddress gateway(STATIC_GATEWAY);
+  IPAddress subnet(STATIC_SUBNET);
+  IPAddress dns(STATIC_DNS);
+  if (!WiFi.config(localIP, gateway, subnet, dns)) {
+    Serial.println("Static IP configuration failed, falling back to DHCP");
+  }
+#endif
+
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Connecting to WiFi network ");
   Serial.println(WIFI_SSID);
