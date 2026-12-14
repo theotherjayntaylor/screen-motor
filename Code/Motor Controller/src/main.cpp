@@ -11,7 +11,6 @@
 
 Action currentAction = ACTION_IDLE;
 ActionRequest currentRequest = REQ_NONE;
-bool lastPinStatus = false;
 // Create a BluetoothSerial object to handle Bluetooth communication
 BluetoothSerial SerialBT;
 String myBTName = "ScreenMotor";
@@ -32,6 +31,15 @@ const unsigned long BORDER_CONFIRM_MS = 25;
 
 bool borderCandidate = false;
 unsigned long borderFirstSeenAt = 0;
+
+// A movement can legitimately start while the sensor is already confirming
+// a border - the screen rests a little past the threshold at each end, so
+// every move away from a limit starts inside the border zone. This tracks
+// whether the current movement has seen the sensor go clear at least once,
+// so the stop-on-border check only arms once the screen has actually left
+// the zone it started in (and is then ready to catch the opposite border,
+// or the same one again on the way back).
+bool borderClearedThisMove = true;
 
 unsigned long lastBtReconnectAttempt = 0;
 const unsigned long BT_RECONNECT_INTERVAL_MS = 10000;
@@ -108,7 +116,7 @@ void loop()
       return; // go no further
     }
 
-    convertRequestToAction(jsonDoc, borderDetected);
+    convertRequestToAction(jsonDoc);
 
     respondToController(jsonDoc, borderDetected);
   }
@@ -153,6 +161,18 @@ bool isBorderConfirmed() {
   }
 
   return (millis() - borderFirstSeenAt) >= BORDER_CONFIRM_MS;
+}
+
+// The single source of truth for "should a confirmed border stop the
+// motor right now", used both by the continuous per-loop check and by the
+// Bluetooth path. See borderClearedThisMove above for why this isn't just
+// "borderDetected".
+bool shouldStopForBorder(bool borderDetected) {
+  if (!borderDetected) {
+    borderClearedThisMove = true;
+    return false;
+  }
+  return borderClearedThisMove;
 }
 
 void setupBT() {
@@ -315,57 +335,35 @@ void respondToController(JsonDocument jsonDoc, bool borderDetected) {
 }
 
 void handlePositionSensor(bool borderDetected) {
-  if (borderDetected && lastPinStatus == false && currentAction != ACTION_IDLE) {
+  if (currentAction != ACTION_IDLE && shouldStopForBorder(borderDetected)) {
     currentRequest = REQ_STOP;
     doAction(0);
   }
 }
-void convertRequestToAction(JsonDocument jsonDoc, bool borderDetected) {
+
+void convertRequestToAction(JsonDocument jsonDoc) {
   // current action is what the motors are doing
   // current request is what I've asked the thing to do next
   // pin status is pressed or unpressed
-  // borderDetected is true once the position sensor's reading is confirmed, so things should stop as soon as button is not pressed
   bool pinStatus = jsonDoc["pin_status"];
-  lastPinStatus = pinStatus;
   currentRequest = jsonDoc["request"];
-  /*
-    if the current action is idle
-      if down is requested and pin is start
-        do not modify request move down
-      if up is requested and pin is start
-        do not modify request move up
-      if down is requested and pin is stop and position is high
-        modify request stop
-      if up is requested and pin is stop and position is high
-        modify request stop
-
-    if the current action is not idle
-      if pin is start
-        modify request stop
-      if pin is stop
-        return
-
-  */
 
   if (currentAction != ACTION_IDLE) {
-    if(pinStatus) {
+    if (pinStatus) {
+      // pressing any button again while already moving stops it
       currentRequest = REQ_STOP;
     } else {
-      if (borderDetected) {
-        currentRequest = REQ_STOP;
-    } else {
+      // releasing a button doesn't stop the motor by itself - it keeps
+      // running until handlePositionSensor's continuous check confirms a
+      // border, or a button is pressed again
       return;
-    }
     }
   } else if (!pinStatus) {
-    if (borderDetected) {
-      currentRequest = REQ_STOP;
-    } else {
-      return;
-    }
+    // a release event with nothing already moving - nothing to do
+    return;
   }
-  int delayTime = 0;
-  doAction(delayTime);
+
+  doAction(0);
 }
 
 void doAction(int delayTime) {
@@ -409,6 +407,9 @@ JsonDocument processBT() {
 
 void spinForward() {
   currentAction = ACTION_UP;
+  // Starting from within a border zone? Require it to clear before the
+  // stop-on-border check arms again, so this move can actually escape.
+  borderClearedThisMove = !isBorderConfirmed();
   Serial.println("Moving Forward");
   digitalWrite(motor1Pin1, LOW);
   digitalWrite(motor1Pin2, HIGH);
@@ -418,6 +419,8 @@ void spinForward() {
 
 void spinBackward() {
   currentAction = ACTION_DOWN;
+  // See the matching comment in spinForward().
+  borderClearedThisMove = !isBorderConfirmed();
   Serial.println("Moving Backwards");
   digitalWrite(motor1Pin1, HIGH);
   digitalWrite(motor1Pin2, LOW);

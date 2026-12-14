@@ -7,11 +7,12 @@ void spinBackward();
 void stopAll(int delayTime);
 void doAction(int delayTime);
 JsonDocument processBT();
-void convertRequestToAction(JsonDocument jsonDoc, bool borderDetected);
+void convertRequestToAction(JsonDocument jsonDoc);
 void respondToController(JsonDocument jsonDoc, bool borderDetected);
 void handlePositionSensor(bool borderDetected);
 bool sampleBorderOnce();
 bool isBorderConfirmed();
+bool shouldStopForBorder(bool borderDetected);
 
 void setupWifi();
 void setupWebServer();

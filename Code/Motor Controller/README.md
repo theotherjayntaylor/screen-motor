@@ -10,6 +10,7 @@ Part of the [Screen Motor](../../) project — see the top-level README for the 
 - Owns all of the movement logic: starting the motor, stopping it when the IR sensor detects a border, and stopping early if a button is pressed again mid-travel.
 - Drives the two H-bridge channels directly (digital HIGH/LOW, no PWM speed control currently).
 - Filters the position sensor's reading to reject brief electrical-noise glitches (`isBorderConfirmed()` in `src/main.cpp`): it burst-samples the pin and requires the result to hold across several main-loop passes before treating it as a real border.
+- Lets a movement escape the border zone it starts in: the screen rests a little past the sensor's threshold at each end, so a fresh move away from a limit begins inside that zone. The stop-on-border check only arms once the sensor has actually gone clear since the current movement started (`borderClearedThisMove` in `src/main.cpp`), rather than firing immediately on the first still-in-the-zone reading.
 - Joins WiFi and serves an HTTP API (`/up`, `/down`, `/stop`, `/status`, and a small control page at `/`) that drives the same movement logic as the Bluetooth path, reachable at `http://screenmotor.local`.
 - The Switchbox connection is optional: the firmware doesn't block waiting for it at startup, WiFi/HTTP work whether or not it's ever connected, and the built-in LED reflects its live connected/disconnected state.
 
