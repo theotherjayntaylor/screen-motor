@@ -13,9 +13,6 @@ void handlePositionSensor(bool borderDetected);
 bool sampleBorderOnce();
 bool isBorderConfirmed();
 bool shouldStopForBorder(bool borderDetected);
-void setKnownPosition(ScreenPosition position);
-bool wouldDriveIntoKnownLimit(ActionRequest req);
-void enforceMaxMoveDuration();
 
 void setupWifi();
 void setupWebServer();
