@@ -25,10 +25,10 @@ WebServer server(80);
 // tunables filter that out: a burst of quick samples rejects
 // millisecond-scale glitches, and requiring that result to persist across
 // multiple main-loop passes rejects anything longer but still transient.
-const int BORDER_SAMPLE_COUNT = 8;
-const int BORDER_REQUIRED_SAMPLES = 7;
-const int BORDER_SAMPLE_INTERVAL_MS = 2;
-const unsigned long BORDER_CONFIRM_MS = 100;
+const int BORDER_SAMPLE_COUNT = 5;
+const int BORDER_REQUIRED_SAMPLES = 4;
+const int BORDER_SAMPLE_INTERVAL_MS = 1;
+const unsigned long BORDER_CONFIRM_MS = 25;
 
 bool borderCandidate = false;
 unsigned long borderFirstSeenAt = 0;
@@ -120,7 +120,7 @@ void loop()
 
   maintainBtConnection();
 
-  delay(50);  // Small delay to avoid overwhelming the loop
+  delay(20);  // Small delay to avoid overwhelming the loop - kept short since it adds directly to stop latency
 }
 
 // Takes a quick burst of samples and requires nearly all of them to agree
