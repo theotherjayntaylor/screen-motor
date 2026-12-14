@@ -3,6 +3,7 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+.vscode/extensions.json
 
 # Local WiFi credentials - never commit, see wifi_credentials.h.example
 include/wifi_credentials.h
