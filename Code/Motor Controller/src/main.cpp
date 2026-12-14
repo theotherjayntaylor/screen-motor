@@ -33,6 +33,9 @@ const unsigned long BORDER_CONFIRM_MS = 100;
 bool borderCandidate = false;
 unsigned long borderFirstSeenAt = 0;
 
+unsigned long lastBtReconnectAttempt = 0;
+const unsigned long BT_RECONNECT_INTERVAL_MS = 10000;
+
 const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
@@ -74,7 +77,6 @@ void setup()
   // Initialize serial communication at 115200 baud rate for debugging
   Serial.begin(115200);
 
-  connectBT();
   // Set the built-in LED pin as output
   pinMode(BUILTIN_LED, OUTPUT);
 
@@ -84,6 +86,8 @@ void setup()
   pinMode(motor2Pin1, OUTPUT);
   pinMode(motor2Pin2, OUTPUT);
 
+  // The Switchbox is optional: none of these block waiting for it.
+  setupBT();
   setupWifi();
   setupWebServer();
 }
@@ -114,9 +118,7 @@ void loop()
 
   server.handleClient();
 
-  if (!SerialBT.connected()) {
-    reconnectBT();
-  }
+  maintainBtConnection();
 
   delay(50);  // Small delay to avoid overwhelming the loop
 }
@@ -153,34 +155,29 @@ bool isBorderConfirmed() {
   return (millis() - borderFirstSeenAt) >= BORDER_CONFIRM_MS;
 }
 
-void reconnectBT() {
-  digitalWrite(BUILTIN_LED, LOW);
-  // stop the motors, just in case
-  currentRequest = REQ_STOP;
-  bool lastPinStatus = false;
-  doAction(0);
-  Serial.println("Bluetooth Lost, reconnecting");
-  delay(10000);
-  connectBT();
+void setupBT() {
+  SerialBT.begin(myBTName);
+  Serial.println(myBTName + " Bluetooth Serial Started. Waiting for " + connectToBtName + " to connect (optional)...");
 }
 
-void connectBT() {
+// Non-blocking: the Switchbox is an optional control input, so its absence
+// must never hold up WiFi/HTTP or anything else in loop(). Movement is not
+// stopped just because this link is down - a movement in progress may well
+// have been started over WiFi instead.
+void maintainBtConnection() {
+  bool connected = SerialBT.connected();
+  digitalWrite(BUILTIN_LED, connected ? HIGH : LOW);
 
-  // Start Bluetooth communication in Master mode with device name "ScreenControlPanel"
-  // Passing 'true' as the second argument enables master mode
-  SerialBT.begin(myBTName);
-  Serial.println(myBTName + " Bluetooth Serial Started. Waiting for Master to connect...");
-
-  while (!SerialBT.connected())
-  {
-    delay(1000);  // Wait for 1 second before checking again
-    Serial.println("Waiting for " + connectToBtName + " to be connected...");
+  if (connected) {
+    return;
   }
 
-  // Once connected, print a confirmation message
-  Serial.println("Connected to " + connectToBtName);
-  // Turn on the built-in LED to indicate a successful connection
-  digitalWrite(BUILTIN_LED, HIGH);
+  unsigned long now = millis();
+  if (now - lastBtReconnectAttempt >= BT_RECONNECT_INTERVAL_MS) {
+    lastBtReconnectAttempt = now;
+    Serial.println("Bluetooth not connected; still listening as " + myBTName);
+    SerialBT.begin(myBTName);
+  }
 }
 
 void setupWifi() {

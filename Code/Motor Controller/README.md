@@ -11,6 +11,7 @@ Part of the [Screen Motor](../../) project — see the top-level README for the 
 - Drives the two H-bridge channels directly (digital HIGH/LOW, no PWM speed control currently).
 - Filters the position sensor's reading to reject brief electrical-noise glitches (`isBorderConfirmed()` in `src/main.cpp`): it burst-samples the pin and requires the result to hold across several main-loop passes before treating it as a real border.
 - Joins WiFi and serves an HTTP API (`/up`, `/down`, `/stop`, `/status`, and a small control page at `/`) that drives the same movement logic as the Bluetooth path, reachable at `http://screenmotor.local`.
+- The Switchbox connection is optional: the firmware doesn't block waiting for it at startup, WiFi/HTTP work whether or not it's ever connected, and the built-in LED reflects its live connected/disconnected state.
 
 ## WiFi setup
 

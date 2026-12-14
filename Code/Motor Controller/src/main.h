@@ -1,7 +1,7 @@
 #include <ArduinoJson.h>
 
-void reconnectBT();
-void connectBT();
+void setupBT();
+void maintainBtConnection();
 void spinForward();
 void spinBackward();
 void stopAll(int delayTime);
