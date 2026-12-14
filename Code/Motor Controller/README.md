@@ -9,6 +9,15 @@ Part of the [Screen Motor](../../) project — see the top-level README for the 
 - Acts as the Bluetooth SPP *slave*, accepting JSON commands (`{"request": ..., "pin_status": ...}`) from the [Switchbox](../Switchbox).
 - Owns all of the movement logic: starting the motor, stopping it when the IR sensor detects a border, and stopping early if a button is pressed again mid-travel.
 - Drives the two H-bridge channels directly (digital HIGH/LOW, no PWM speed control currently).
+- Filters the position sensor's reading to reject brief electrical-noise glitches (`isBorderConfirmed()` in `src/main.cpp`): it burst-samples the pin and requires the result to hold across several main-loop passes before treating it as a real border.
+- Joins WiFi and serves an HTTP API (`/up`, `/down`, `/stop`, `/status`, and a small control page at `/`) that drives the same movement logic as the Bluetooth path, reachable at `http://screenmotor.local`.
+
+## WiFi setup
+
+1. Copy `include/wifi_credentials.h.example` to `include/wifi_credentials.h`.
+2. Fill in your network's `WIFI_SSID` and `WIFI_PASSWORD`.
+
+`wifi_credentials.h` is gitignored and never committed. WiFi is additive — if it can't connect within 15s, the firmware continues without it and Bluetooth/button control still works normally.
 
 ## Hardware
 
