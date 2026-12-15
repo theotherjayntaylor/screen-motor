@@ -8,8 +8,8 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
-        StartupRegistration.Register();
-
+        // Launching at login is handled by the installer (it owns the
+        // HKCU Run key so uninstalling actually cleans it up), not here.
         Application.Run(new TrayApplicationContext());
     }
 }

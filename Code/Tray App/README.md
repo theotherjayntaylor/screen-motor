@@ -10,7 +10,7 @@ Part of the [Screen Motor](../../) project — see the top-level README for the 
 - **Left-click** the tray icon to open the menu (Up / Down / Stop / Settings... / Exit); left-click the icon again to close it. The menu stays open after clicking a command, so repeated clicks (e.g. nudging Up a few times) don't require reopening it each time. Right-click does nothing.
 - Up / Down / Stop are fire-and-forget: a single `POST` to the Motor Controller, no confirmation or retry.
 - Polls `GET /status` about once a second. The tray icon is shown at full strength when the Motor Controller responds, and dimmed when it doesn't (unreachable or powered off). The tray tooltip shows the live state (`idle`/`up`/`down`) or "unreachable".
-- Registers itself to launch at login via the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry key (no admin rights needed; visible and removable from Task Manager's Startup apps tab). This re-registers on every launch, so it stays pointed at wherever the exe currently is.
+- Launches at login via a `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` registry entry (no admin rights needed; visible and removable from Task Manager's Startup apps tab). This is written by the **installer**, not the app itself - see below.
 
 ## Configuring the Motor Controller's address
 
@@ -20,24 +20,24 @@ Open **Settings...** from the tray menu and enter its IP address (the one set up
 
 Drop a file named `app.ico` next to the executable (or in this project folder before building, so it's copied into the build output) to use your own icon. Without one, a placeholder circle is drawn at runtime. Either way, the "unreachable" state is generated automatically by dimming whichever icon is in use - no second file needed.
 
-## Building
+## Building and running during development
 
 ```powershell
 dotnet build
-```
-
-## Running
-
-```powershell
 dotnet run
 ```
 
-or launch `bin/Debug/net10.0-windows/ScreenMotorTray.exe` directly.
+or launch `bin/Debug/net10.0-windows/ScreenMotorTray.exe` directly. A dev build like this doesn't register itself at startup or create any shortcuts - that's the installer's job (below).
 
-For everyday use (so the startup registry entry points somewhere stable rather than a Debug build folder), publish a self-contained single-file exe and run it from wherever you want it to live long-term:
+## Installing
+
+An [Inno Setup](https://jrsoftware.org/isinfo.php) script in `installer/ScreenMotorTray.iss` builds a proper `ScreenMotorTraySetup.exe`: it installs per-user to `%LOCALAPPDATA%\ScreenMotorTray` (no admin rights needed), adds Start Menu shortcuts (including an uninstaller), and writes/removes the `HKCU` Run key itself - so uninstalling actually cleans everything up, rather than leaving a stray startup entry behind. It also stops the tray app first if it's currently running, so installing over a running instance (or uninstalling one) doesn't fail on a locked file.
+
+To build the installer:
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\ScreenMotorTray.iss
 ```
 
-The output lands in `bin\Release\net10.0-windows\win-x64\publish\ScreenMotorTray.exe`.
+The resulting installer lands in `installer\Output\ScreenMotorTraySetup.exe`.
