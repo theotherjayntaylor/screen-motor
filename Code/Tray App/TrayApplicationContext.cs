@@ -43,12 +43,18 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private ContextMenuStrip BuildMenu()
     {
-        var menu = new ContextMenuStrip
+        var menu = new ContextMenuStrip();
+
+        // Clicking a command should leave the menu open (repeat clicks on
+        // Up/Down/Stop are the whole point), but clicking away from it
+        // should still dismiss it normally - so only cancel the one close
+        // reason that corresponds to "a menu item was clicked".
+        menu.Closing += (_, e) =>
         {
-            // Left-click toggles this open/closed ourselves; we don't want
-            // it dismissing itself on an outside click or after a command
-            // fires, since repeat clicks on Up/Down/Stop are the whole point.
-            AutoClose = false,
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked)
+            {
+                e.Cancel = true;
+            }
         };
 
         var up = new ToolStripMenuItem("Up");
