@@ -47,8 +47,41 @@ begin
   Exec('taskkill.exe', '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-function InitializeSetup(): Boolean;
+// The app is a framework-dependent build - it needs the matching .NET
+// Desktop Runtime already on the machine. `dotnet --list-runtimes` is the
+// most reliable way to check: it works whether the SDK or just the
+// runtime is installed, and simply produces no matching output (rather
+// than erroring) if dotnet isn't present at all.
+function IsDesktopRuntimeInstalled(): Boolean;
+var
+  ResultCode: Integer;
+  OutputFile: String;
+  Output: AnsiString;
 begin
+  Result := False;
+  OutputFile := ExpandConstant('{tmp}\dotnet-runtimes.txt');
+  if Exec(ExpandConstant('{cmd}'), '/C dotnet --list-runtimes > "' + OutputFile + '" 2>nul', '',
+          SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    if LoadStringFromFile(OutputFile, Output) then
+      Result := Pos('Microsoft.WindowsDesktop.App 10.', String(Output)) > 0;
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  if not IsDesktopRuntimeInstalled() then
+  begin
+    if MsgBox('Screen Motor Tray needs the .NET 10 Desktop Runtime, which was not found on this computer.' + #13#10 + #13#10 +
+              'Click OK to open the .NET download page, then run this installer again afterward.',
+              mbError, MB_OKCANCEL) = IDOK then
+      ShellExec('open', 'https://aka.ms/dotnet-download', '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+    Result := False;
+    Exit;
+  end;
+
   KillRunningTrayApp;
   Result := True;
 end;
