@@ -9,6 +9,7 @@
     <AssemblyName>ScreenMotorTray</AssemblyName>
     <RootNamespace>ScreenMotorTray</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
