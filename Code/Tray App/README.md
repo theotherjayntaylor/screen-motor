@@ -36,8 +36,10 @@ An [Inno Setup](https://jrsoftware.org/isinfo.php) script in `installer/ScreenMo
 To build the installer:
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\ScreenMotorTray.iss
 ```
 
-The resulting installer lands in `installer\Output\ScreenMotorTraySetup.exe`.
+The resulting installer (around 2 MB) lands in `installer\Output\ScreenMotorTraySetup.exe`.
+
+This is a framework-dependent build - it relies on the .NET Desktop Runtime already being on the machine rather than bundling it, which is why it's a couple MB instead of over 100. That's a safe bet on a machine with the .NET SDK installed (which includes it); if you ever install this on a machine without .NET at all, swap `--self-contained false` back to `--self-contained` to bundle the runtime instead, at the cost of a much larger installer.
