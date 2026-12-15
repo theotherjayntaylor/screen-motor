@@ -1,6 +1,6 @@
 # Screen Motor
 
-Firmware for a motorized projection screen lift, built around two ESP32 boards that talk to each other over classic Bluetooth (SPP).
+A motorized projection screen lift: two ESP32 boards that talk to each other over classic Bluetooth (SPP), plus a Windows tray app for controlling it from a PC.
 
 ## Overview
 
@@ -38,14 +38,4 @@ Schematic/PCB design files (KiCad) for the Motor Controller board live locally i
 
 ## Building
 
-Each firmware project is a standalone [PlatformIO](https://platformio.org/) project:
-
-```powershell
-cd "Code/Motor Controller"
-pio run -t upload
-```
-
-```powershell
-cd "Code/Switchbox"
-pio run -t upload
-```
+Build and install instructions are specific to each component — see the README linked under its name in the Overview above.
