@@ -6,6 +6,7 @@ Firmware for a motorized projection screen lift, built around two ESP32 boards t
 
 - **[Switchbox](Code/Switchbox)** — a small control box with two physical buttons (up/down). Reports raw button press/release events over Bluetooth to the motor controller. It has no logic of its own about when to stop; it just forwards button state.
 - **[Motor Controller](Code/Motor%20Controller)** — lives in the screen housing. Drives a 12V motor through a BTS7960 H-bridge driver, is powered via a 12V-to-5V regulator, and reads a reflective IR sensor to detect the black top/bottom borders printed on the screen material. All of the decision-making about starting, stopping, and ignoring noisy sensor input lives here.
+- **[Tray App](Code/Tray%20App)** — a small Windows system tray app (C#/.NET) for raising and lowering the screen from a PC, using the Motor Controller's HTTP API below.
 
 Both boards run on an ESP32 (DOIT DevKit V1) under PlatformIO with the Arduino framework.
 
