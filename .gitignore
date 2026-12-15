@@ -11,6 +11,9 @@
 # KiCad schematic/PCB project - not yet tracked in this repo
 /Schematic/
 
+# Icon design source files - not tracked in this repo
+/Icons/
+
 # OS cruft
 Thumbs.db
 .DS_Store
