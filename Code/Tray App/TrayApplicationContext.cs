@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace ScreenMotorTray;
 
 /// <summary>
@@ -7,12 +9,24 @@ namespace ScreenMotorTray;
 /// </summary>
 public sealed class TrayApplicationContext : ApplicationContext
 {
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private readonly AppSettings _settings;
     private readonly MotorApiClient _api;
     private readonly Icon _normalIcon;
     private readonly Icon _dimmedIcon;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
+
+    // A never-shown window purely to hand SetForegroundWindow a handle: we
+    // have no visible Form, but without a foreground window, Windows won't
+    // reliably auto-close the dropdown when the user clicks elsewhere (the
+    // behavior NotifyIcon normally gets for free only applies when it is
+    // the one showing the menu, via its own ContextMenuStrip property -
+    // not when we call .Show() on it ourselves, as we do for left-click-only).
+    private readonly Form _foregroundProxy;
+
     private readonly System.Windows.Forms.Timer _pollTimer;
 
     private bool _pollInFlight;
@@ -25,6 +39,15 @@ public sealed class TrayApplicationContext : ApplicationContext
 
         _normalIcon = TrayIconFactory.LoadNormalIcon();
         _dimmedIcon = TrayIconFactory.CreateDimmedIcon(_normalIcon);
+
+        _foregroundProxy = new Form
+        {
+            ShowInTaskbar = false,
+            FormBorderStyle = FormBorderStyle.None,
+            StartPosition = FormStartPosition.Manual,
+            Size = new Size(0, 0),
+        };
+        _ = _foregroundProxy.Handle; // force native handle creation without ever showing it
 
         _menu = BuildMenu();
 
@@ -93,6 +116,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
         else
         {
+            SetForegroundWindow(_foregroundProxy.Handle);
             _menu.Show(Cursor.Position);
         }
     }
@@ -115,6 +139,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _menu.Close();
         _pollTimer.Stop();
         _notifyIcon.Visible = false;
+        _foregroundProxy.Dispose();
         Application.Exit();
     }
 
